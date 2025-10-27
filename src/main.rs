@@ -103,6 +103,7 @@ fn main() {
              .help("Add \"Cross-Origin-Opener-Policy\" HTTP header and set it to \"same-origin\""))
         .arg(clap::Arg::with_name("coep")
              .long("coep")
+             .takes_value(true)
              .help("Add \"Cross-Origin-Embedder-Policy\" HTTP header and set it to \"require-corp\""))
         .arg(clap::Arg::with_name("certpass").
              long("certpass")
@@ -231,7 +232,7 @@ fn main() {
     let certpass = matches.value_of("certpass");
     let cors = matches.is_present("cors");
     let coop = matches.is_present("coop");
-    let coep = matches.is_present("coep");
+    let coep = matches.value_of("coep").map(|s| s.to_owned());
     let ip = matches.value_of("ip").unwrap();
     let port = matches.value_of("port").unwrap().parse::<u16>().unwrap();
     let upload_size_limit = matches
@@ -263,6 +264,7 @@ fn main() {
     } else {
         format!("{compression_exts:?}")
     };
+    let coep_string = coep.clone().unwrap_or("unsafe-none".to_string());
 
     let open = matches.is_present("open");
 
@@ -305,7 +307,7 @@ fn main() {
                     enable_string(cache),
                     enable_string(cors),
                     enable_string(coop),
-                    enable_string(coep),
+                    coep_string,
                     enable_string(range),
                     enable_string(sort),
                     threads.to_string(),
@@ -433,7 +435,7 @@ struct MainHandler {
     cache: bool,
     range: bool,
     coop: bool,
-    coep: bool,
+    coep: Option<String>,
     redirect_to: Option<iron::Url>,
     sort: bool,
     compress: Option<Vec<String>>,
@@ -931,10 +933,10 @@ impl MainHandler {
                 vec!["same-origin".to_string().into_bytes()],
             );
         }
-        if self.coep {
+        if let Some(coep) = &self.coep {
             resp.headers.set_raw(
                 "Cross-Origin-Embedder-Policy",
-                vec!["require-corp".to_string().into_bytes()],
+                vec![coep.to_string().into_bytes()],
             );
         }
         match req.method {
